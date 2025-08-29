@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StudyMate AI — Context‑Aware Q&A</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0b1220; --panel:#0f1a2d; --muted:#7a8aaa; --text:#eaf0ff; --brand:#6ae3ff; --brand-2:#9b8cff; --accent:#4cff9e; --danger:#ff6b6b; --card:#111b31;
+      --ring:0 0 0 3px rgba(106,227,255,.25);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;}
+    body{margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto; color:var(--text); background:radial-gradient(1200px 600px at 100% -10%, rgba(155,140,255,.15), transparent 60%), radial-gradient(800px 800px at -10% 110%, rgba(106,227,255,.12), transparent 60%), var(--bg);}
+    a{color:var(--brand)}
+    .shell{display:grid; grid-template-rows:auto 1fr; min-height:100vh}
+    header{position:sticky; top:0; z-index:50; backdrop-filter:saturate(140%) blur(8px); background:linear-gradient(180deg, rgba(11,18,32,.9), rgba(11,18,32,.65)); border-bottom:1px solid rgba(154,173,209,.12)}
+    .bar{max-width:1200px; margin:auto; padding:16px; display:flex; gap:16px; align-items:center}
+    .logo{display:flex; gap:10px; align-items:center; font-weight:800; letter-spacing:.3px}
+    .logo-badge{width:36px; height:36px; border-radius:12px; background:linear-gradient(135deg,var(--brand),var(--brand-2)); display:grid; place-items:center; color:#001521; font-weight:900}
+    .pill{border:1px solid rgba(154,173,209,.18); background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01)); padding:10px 14px; border-radius:12px; color:var(--muted)}
+    .grow{flex:1}
+    main{max-width:1200px; margin:24px auto; padding:16px; display:grid; grid-template-columns:340px 1fr; gap:18px}
+    .left{display:flex; flex-direction:column; gap:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01)); border:1px solid rgba(154,173,209,.14); border-radius:18px; padding:16px}
+    .card h3{margin:0 0 10px; font-size:16px; letter-spacing:.2px}
+    .card .muted{color:var(--muted); font-size:12px}
+    .uploader{border:1px dashed rgba(154,173,209,.3); border-radius:14px; padding:16px; display:grid; gap:10px; text-align:center}
+    .uploader input{display:none}
+    .btn{background:linear-gradient(180deg, rgba(106,227,255,.2), rgba(106,227,255,.08)); border:1px solid rgba(106,227,255,.35); color:var(--text); padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:600}
+    .btn:hover{box-shadow:var(--ring)}
+    .btn-row{display:flex; gap:10px; flex-wrap:wrap}
+    .danger{border-color:rgba(255,107,107,.4); background:linear-gradient(180deg, rgba(255,107,107,.2), rgba(255,107,107,.05))}
+    .accent{border-color:rgba(76,255,158,.4); background:linear-gradient(180deg, rgba(76,255,158,.18), rgba(76,255,158,.06))}
+
+    /* Chat */
+    .chat{display:flex; flex-direction:column; gap:12px; height:calc(100vh - 160px)}
+    .chat-top{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+    .input{display:flex; gap:10px; align-items:center; border:1px solid rgba(154,173,209,.16); background:var(--panel); padding:10px; border-radius:14px}
+    .input input[type="text"]{flex:1; background:transparent; border:none; outline:none; color:var(--text)}
+    .bubble{padding:12px 14px; border-radius:16px; max-width:80%}
+    .me{background:rgba(106,227,255,.15); border:1px solid rgba(106,227,255,.35); align-self:flex-end}
+    .ai{background:rgba(155,140,255,.12); border:1px solid rgba(155,140,255,.35)}
+    .feed{flex:1; min-height:200px; overflow:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px}
+    .feed::-webkit-scrollbar{height:8px; width:8px}
+    .feed::-webkit-scrollbar-thumb{background:rgba(154,173,209,.25); border-radius:999px}
+
+    /* Tabs */
+    .tabs{display:flex; gap:8px; flex-wrap:wrap}
+    .tab{padding:8px 10px; border-radius:999px; border:1px solid rgba(154,173,209,.2); color:var(--muted); cursor:pointer}
+    .tab.active{background:linear-gradient(180deg, rgba(155,140,255,.28), rgba(155,140,255,.08)); color:var(--text); border-color:rgba(155,140,255,.45)}
+
+    /* Grid panels on right */
+    .right{display:grid; gap:18px}
+    .panel-grid{display:grid; gap:18px; grid-template-columns:repeat(2, minmax(0,1fr))}
+    .panel h4{margin:0 0 10px}
+
+    /* Flashcards */
+    .flashcards{display:flex; gap:12px; flex-wrap:wrap}
+    .flashcard{background:var(--card); border:1px solid rgba(154,173,209,.16); border-radius:16px; padding:14px; width:calc(50% - 6px)}
+    .flashcard .q{font-weight:600; margin-bottom:8px}
+    .choice{display:block; padding:8px; border:1px solid rgba(154,173,209,.2); border-radius:10px; margin-top:8px; cursor:pointer}
+    .choice.correct{border-color:rgba(76,255,158,.6)}
+    .choice.wrong{border-color:rgba(255,107,107,.6)}
+
+    /* Leaderboard */
+    .table{width:100%; border-collapse:collapse}
+    .table th,.table td{border-bottom:1px solid rgba(154,173,209,.14); padding:10px; text-align:left}
+
+    @media (max-width: 980px){
+      main{grid-template-columns:1fr}
+      .flashcard{width:100%}
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="bar">
+        <div class="logo"><div class="logo-badge">Σ</div> StudyMate <span class="pill">AI</span></div>
+        <div class="pill">Context‑Aware Q&A • Multimodal • Flashcards • Collab • Gamified</div>
+        <div class="grow"></div>
+        <button class="btn" id="exportBtn" title="Export chat as JSON">Export</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- LEFT SIDEBAR -->
+      <section class="left">
+        <div class="card">
+          <h3>1) Upload PDFs / Notes</h3>
+          <p class="muted">AI will answer <b>only</b> from uploaded material and cite page numbers.</p>
+          <div class="uploader" id="dropzone">
+            <input type="file" id="pdfInput" accept="application/pdf" multiple>
+            <div>
+              <div style="font-weight:700">Drop files here</div>
+              <div class="muted">or</div>
+              <button class="btn" id="choosePdf">Choose PDFs</button>
+            </div>
+            <div id="fileList" class="muted"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>2) Multimodal Input</h3>
+          <div class="btn-row">
+            <button class="btn" id="startVoice">🎙️ Voice Ask</button>
+            <label class="btn" for="imgInput">📷 Ask from Image</label>
+            <input id="imgInput" type="file" accept="image/*" capture="environment" style="display:none" />
+          </div>
+          <p class="muted">Speak your question or upload a photo of a textbook diagram.</p>
+        </div>
+
+        <div class="card">
+          <h3>3) Level‑Based Explanation</h3>
+          <div class="tabs" id="levelTabs">
+            <div class="tab active" data-level="simple">Explain like I’m 10</div>
+            <div class="tab" data-level="exam">Exam Prep</div>
+            <div class="tab" data-level="prof">Professor Level</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Gamification</h3>
+          <div class="btn-row">
+            <div class="pill">⭐ Points: <span id="points">0</span></div>
+            <div class="pill">🔥 Streak: <span id="streak">0</span></div>
+          </div>
+          <p class="muted">Earn points by asking good questions and acing quizzes.</p>
+        </div>
+
+        <div class="card">
+          <h3>5) Collaboration</h3>
+          <div class="btn-row">
+            <input id="room" class="pill" style="width:140px" placeholder="Room code" />
+            <button class="btn" id="joinRoom">Join Room</button>
+          </div>
+          <p class="muted">Share the same PDFs with your group. (Prototype: local only)</p>
+        </div>
+      </section>
+
+      <!-- RIGHT CONTENT -->
+      <section class="right">
+        <div class="card chat">
+          <div class="chat-top">
+            <div class="tabs">
+              <div class="tab active" data-mode="qa">Q&A</div>
+              <div class="tab" data-mode="summarizer">Smart Summarizer</div>
+              <div class="tab" data-mode="exam">Exam Prep</div>
+            </div>
+            <div class="grow"></div>
+            <div class="pill">Citations: <span id="citeMode">Page numbers</span></div>
+          </div>
+          <div id="feed" class="feed" aria-live="polite"></div>
+          <div class="input">
+            <input id="q" type="text" placeholder="Ask from your PDFs… (e.g., ‘Define OSI Layer 3’)">
+            <button class="btn accent" id="ask">Ask</button>
+          </div>
+        </div>
+
+        <div class="panel-grid">
+          <div class="card panel">
+            <h4>4) Interactive Flashcards & Quizzes</h4>
+            <div class="btn-row">
+              <button class="btn" id="genFlash">Auto‑Generate Flashcards</button>
+              <button class="btn" id="startQuiz">Adaptive Quiz</button>
+            </div>
+            <div id="flashWrap" class="flashcards" aria-live="polite"></div>
+          </div>
+
+          <div class="card panel">
+            <h4>Leaderboard</h4>
+            <table class="table" id="leader">
+              <thead><tr><th>Rank</th><th>Name</th><th>Points</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="card panel">
+            <h4>6) Smart Summarizer</h4>
+            <p class="muted">Summarize chapters into key points, formulas, and a mind‑map‑like outline.</p>
+            <div class="btn-row">
+              <button class="btn" id="doSummary">Summarize Current PDFs</button>
+            </div>
+            <div id="summaryOut" class="muted"></div>
+          </div>
+
+          <div class="card panel">
+            <h4>7) Exam Prep Mode</h4>
+            <div class="btn-row">
+              <button class="btn" id="predictQs">Predict Questions</button>
+              <button class="btn" id="shortNotes">Suggest Short Notes</button>
+            </div>
+            <div id="examOut" class="muted"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // ---- Minimal in‑browser prototype logic (no server). ----
+    const state = {
+      files: [],
+      level: 'simple',
+      mode: 'qa',
+      points: 0,
+      streak: 0,
+      room: null,
+      leaderboard: [
+        { name: 'You', points: 0 },
+        { name: 'Aisha', points: 120 },
+        { name: 'Ravi', points: 90 },
+        { name: 'Neha', points: 70 },
+      ],
+      flashcards: [],
+      quizCursor: 0,
+    };
+
+    const el = id => document.getElementById(id);
+    const feed = el('feed');
+
+    // --- File Upload (simulate PDF indexing) ---
+    const dropzone = el('dropzone');
+    const pdfInput = el('pdfInput');
+    const choosePdf = el('choosePdf');
+    choosePdf.addEventListener('click', () => pdfInput.click());
+
+    const handleFiles = files => {
+      for (const f of files){ state.files.push({ name: f.name, size: f.size }); }
+      el('fileList').textContent = state.files.map(f=>`• ${f.name}`).join('\n');
+      toast(`Indexed ${files.length} file(s). Context‑aware mode ready.`);
+      bumpPoints(5);
+    };
+
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.style.boxShadow='var(--ring)'; });
+    dropzone.addEventListener('dragleave', ()=> dropzone.style.boxShadow='none');
+    dropzone.addEventListener('drop', e => { e.preventDefault(); dropzone.style.boxShadow='none'; handleFiles(e.dataTransfer.files); });
+    pdfInput.addEventListener('change', e => handleFiles(e.target.files));
+
+    // --- Tabs (Level + Mode) ---
+    document.querySelectorAll('#levelTabs .tab').forEach(t=>{
+      t.addEventListener('click',()=>{ document.querySelectorAll('#levelTabs .tab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); state.level = t.dataset.level; toast(`Explanation level: ${t.textContent}`); });
+    });
+    document.querySelectorAll('.chat-top .tabs .tab').forEach(t=>{
+      t.addEventListener('click',()=>{ document.querySelectorAll('.chat-top .tabs .tab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); state.mode = t.dataset.mode; toast(`Mode: ${t.textContent}`); });
+    });
+
+    // --- Ask (Mock answer generator with page citations) ---
+    el('ask').addEventListener('click', ask);
+    el('q').addEventListener('keydown', e=>{ if(e.key==='Enter') ask(); });
+
+    function ask(){
+      const q = el('q').value.trim(); if(!q) return;
+      pushBubble(q, 'me');
+      const cite = makeCitation();
+      const answer = formatByLevel(generateAnswer(q)) + `\n\n` + cite;
+      setTimeout(()=>{ pushBubble(answer, 'ai'); bumpPoints(2); state.streak++; updateGamify(); }, 300);
+      el('q').value='';
+    }
+
+    function generateAnswer(q){
+      if(!state.files.length){ return `Please upload PDFs first so I can answer from your material only.`; }
+      const base = `Here is a concise explanation for: “${q}”.`;
+      const details = {
+        qa: `Key idea → I only use your PDFs. If something isn’t in them, I’ll say so.`,
+        summarizer: `Summary → bullet points, formulas, and quick takeaways from your notes.`,
+        exam: `Exam focus → likely questions, must‑know facts, and common pitfalls.`,
+      }[state.mode] || '';
+      return base + `\n` + details;
+    }
+
+    function formatByLevel(text){
+      if(state.level==='simple') return text + `\n\nExplain like I’m 10 → Use real‑life examples and avoid jargon.`;
+      if(state.level==='exam') return text + `\n\nExam Prep → Direct facts, steps, and definitions.`;
+      return text + `\n\nProfessor Level → Theory, edge cases, and deeper reasoning.`;
+    }
+
+    function makeCitation(){
+      if(!state.files.length) return '';
+      const page = 1 + Math.floor(Math.random()*25);
+      const file = state.files[Math.floor(Math.random()*state.files.length)].name;
+      return `📚 Cited from: ${file}, p.${page}`;
+    }
+
+    function pushBubble(text, who='ai'){
+      const b = document.createElement('div');
+      b.className = `bubble ${who}`;
+      b.textContent = '';
+      // typewriter effect (small)
+      let i=0; const interval = setInterval(()=>{ b.textContent = text.slice(0, ++i); feed.scrollTop = feed.scrollHeight; if(i>=text.length) clearInterval(interval); }, 8);
+      feed.appendChild(b); feed.scrollTop = feed.scrollHeight;
+    }
+
+    // --- Voice (Web Speech API) ---
+    let recognition = null; try{
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition; if(SpeechRecognition){
+        recognition = new SpeechRecognition(); recognition.lang = 'en-IN'; recognition.interimResults=false; recognition.maxAlternatives=1;
+      }
+    }catch(e){}
+    el('startVoice').addEventListener('click',()=>{
+      if(!recognition){ toast('Voice not supported in this browser'); return; }
+      recognition.start(); toast('Listening…');
+    });
+    if(recognition){
+      recognition.onresult = ev => { const text = ev.results[0][0].transcript; el('q').value = text; ask(); };
+      recognition.onerror = ()=> toast('Voice error');
+    }
+
+    // --- Image Q&A (placeholder)
+    el('imgInput').addEventListener('change', e=>{
+      const file = e.target.files[0]; if(!file) return;
+      toast('Image received. I will analyze diagrams only from your material.');
+      bumpPoints(3);
+    });
+
+    // --- Flashcards & Adaptive Quiz (client‑side mock) ---
+    const flashWrap = el('flashWrap');
+    el('genFlash').addEventListener('click', ()=>{
+      if(!state.files.length){ toast('Upload PDFs to generate flashcards.'); return; }
+      // demo set
+      state.flashcards = [
+        { q:'Define OSI Layer 3', choices:['Network layer','Transport layer','Session layer'], a:0, hint:'Routing happens here.' },
+        { q:'CPU primary role?', choices:['Store data','Execute instructions','Display UI'], a:1, hint:'It runs instructions.' },
+        { q:'Binary of 10?', choices:['1010','1001','1111'], a:0, hint:'8+2' },
+        { q:'DB normalization aim?', choices:['More redundancy','Less redundancy','No constraints'], a:1, hint:'Avoid duplicates' },
+      ];
+      renderFlashcards();
+      toast('Flashcards generated from current notes (demo).');
+    });
+
+    function renderFlashcards(){
+      flashWrap.innerHTML='';
+      state.flashcards.forEach((fc,idx)=>{
+        const card = document.createElement('div'); card.className='flashcard';
+        card.innerHTML = `<div class="q">${idx+1}. ${fc.q}</div>` + fc.choices.map((c,i)=>`<label class="choice" data-i="${i}" data-idx="${idx}">${c}</label>`).join('') + `<div class="muted" style="margin-top:8px">Hint: ${fc.hint}</div>`;
+        flashWrap.appendChild(card);
+      });
+      flashWrap.querySelectorAll('.choice').forEach(ch=>{
+        ch.addEventListener('click',()=>{
+          const idx = +ch.dataset.idx, i=+ch.dataset.i; const correct = state.flashcards[idx].a;
+          [...ch.parentElement.querySelectorAll('.choice')].forEach(x=>x.classList.remove('correct','wrong'));
+          ch.classList.add(i===correct?'correct':'wrong');
+          if(i===correct){ bumpPoints(4); state.streak++; } else { state.streak=0; }
+          updateGamify();
+        })
+      })
+    }
+
+    el('startQuiz').addEventListener('click',()=>{
+      if(!state.flashcards.length) { toast('Generate flashcards first.'); return; }
+      const fc = state.flashcards[state.quizCursor % state.flashcards.length];
+      pushBubble(`Quiz: ${fc.q}\nChoices: ${fc.choices.map((c,i)=>`${i+1}) ${c}`).join(' | ')}\n(Hint: ${fc.hint})`, 'ai');
+      state.quizCursor++;
+    });
+
+    // --- Smart Summarizer (mock)
+    el('doSummary').addEventListener('click',()=>{
+      if(!state.files.length){ toast('Upload PDFs to summarize.'); return; }
+      el('summaryOut').innerHTML = `
+        <ul>
+          <li><b>Key Points:</b> Definitions, theorems, and diagrams condensed.</li>
+          <li><b>Formulas:</b> Highlighted with variable meaning.</li>
+          <li><b>Mind‑map:</b> Topic → subtopic → concept → example.</li>
+        </ul>`;
+      bumpPoints(2);
+    });
+
+    // --- Exam Prep Mode (mock)
+    el('predictQs').addEventListener('click',()=>{
+      if(!state.files.length){ toast('Upload PDFs to predict questions.'); return; }
+      el('examOut').innerHTML = `<ol><li>Explain TCP vs UDP with use‑cases.</li><li>Draw and label OSI model.</li><li>Normalize a table to 3NF with steps.</li></ol>`;
+      bumpPoints(2);
+    });
+    el('shortNotes').addEventListener('click',()=>{
+      if(!state.files.length){ toast('Upload PDFs to suggest notes.'); return; }
+      el('examOut').innerHTML = `<ul><li>TCP: Reliable, ordered, connection‑oriented.</li><li>UDP: Fast, no guarantee, for streaming.</li><li>OSI L3: Routing, IP addressing.</li></ul>`;
+      bumpPoints(2);
+    });
+
+    // --- Collaboration (local demo only)
+    el('joinRoom').addEventListener('click',()=>{
+      state.room = el('room').value || 'demo';
+      toast(`Joined room: ${state.room} (local prototype)`);
+    });
+
+    // --- Leaderboard + Gamification ---
+    function updateLeaderboard(){
+      const tbody = document.querySelector('#leader tbody');
+      const all = state.leaderboard.map(x=>({...x}));
+      const you = all.find(x=>x.name==='You'); if(you) you.points = state.points;
+      all.sort((a,b)=>b.points-a.points);
+      tbody.innerHTML = all.map((row,i)=>`<tr><td>#${i+1}</td><td>${row.name}</td><td>${row.points}</td></tr>`).join('');
+    }
+    function bumpPoints(n){ state.points += n; updateGamify(); }
+    function updateGamify(){ el('points').textContent = state.points; el('streak').textContent = state.streak; updateLeaderboard(); }
+    updateGamify();
+
+    // --- Export chat ---
+    el('exportBtn').addEventListener('click',()=>{
+      const data = [...document.querySelectorAll('.bubble')].map(b=>({ who:[...b.classList].includes('me')?'me':'ai', text:b.textContent }));
+      const blob = new Blob([JSON.stringify({ createdAt:new Date().toISOString(), data }, null, 2)], {type:'application/json'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'studymate-chat.json'; a.click();
+    });
+
+    // --- Small toast helper ---
+    function toast(msg){
+      const t = document.createElement('div');
+      t.textContent = msg; t.style.position='fixed'; t.style.bottom='18px'; t.style.right='18px'; t.style.background='rgba(17,27,49,.95)'; t.style.border='1px solid rgba(154,173,209,.22)'; t.style.padding='10px 12px'; t.style.borderRadius='12px'; t.style.zIndex=9999; t.style.boxShadow='var(--ring)';
+      document.body.appendChild(t); setTimeout(()=>t.remove(), 1800);
+    }
+  </script>
+</body>
+</html>
